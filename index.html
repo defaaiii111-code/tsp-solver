@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TSP Solver · Hungarian dan Branch and Bound</title>
+<meta name="description" content="Penyelesai Traveling Salesman Problem dengan metode Hungarian dan Branch and Bound. Gambar graf jalan, tentukan rumah yang dikunjungi, lalu lihat rute terpendeknya.">
+<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1ea;--sf:#fffdf8;--ink:#23262f;--mu:#6b6f7a;--ln:#d9d4c7;--ed:#6b7280;--ac:#2b59c3;--ok:#1f9d63;--no:#c0392b;--c1:#e07b1a;--wa:#fff4dc;--fb:'Arvo',Georgia,'Times New Roman',serif;--sh:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.06)}
+[data-th=dark]{--bg:#15171c;--sf:#1e2127;--ink:#e8e9ee;--mu:#9aa0ad;--ln:#323641;--ed:#8b93a3;--ac:#6f95ff;--ok:#38c183;--no:#ff7b6b;--c1:#ffa04a;--wa:#3a3322;--sh:0 1px 2px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--fb);font-size:14px}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--sf);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+@media(max-width:980px){header{position:static}}
+header h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+header h1 small{display:block;font-size:10.5px;font-weight:400;color:var(--mu)}
+.grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.grp+.grp{padding-left:12px;border-left:1px solid var(--ln)}
+.btn{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:5px 9px;cursor:pointer;font-size:12.5px;line-height:1.2}
+.btn:hover:not(:disabled){border-color:var(--ac)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700;padding:8px 14px;font-size:13.5px}
+.btn.pri.stop{background:var(--no);border-color:var(--no)}
+.btn.sm{padding:3px 8px;font-size:11.5px}
+input[type=number],input[type=text]{background:var(--sf);border:1px solid var(--ln);border-radius:7px;padding:4px 6px;width:70px}
+input[type=range]{width:90px;accent-color:var(--ac)}
+.lb{font-size:11.5px;color:var(--mu)}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+section{background:var(--sf);border:1px solid var(--ln);border-radius:12px;box-shadow:var(--sh);overflow:hidden}
+#cvs{position:relative}
+#selbar{min-height:42px;padding:8px 12px;border-bottom:1px solid var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px}
+#selbar .mu{color:var(--mu)}
+svg{display:block;width:100%;aspect-ratio:800/520;touch-action:none;background:var(--sf);user-select:none;-webkit-user-select:none}
+svg text{font-family:var(--fb);pointer-events:none}
+#pop{position:absolute;z-index:6;background:var(--sf);border:1px solid var(--ac);border-radius:9px;padding:7px;display:flex;gap:5px;box-shadow:var(--sh)}
+#pop[hidden]{display:none}
+#toast{position:absolute;left:12px;bottom:10px;background:var(--ink);color:var(--sf);padding:5px 10px;border-radius:7px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:.92}
+#legend{position:absolute;right:10px;bottom:8px;font-size:11px;color:var(--mu);display:flex;gap:10px;background:color-mix(in srgb,var(--sf) 88%,transparent);padding:3px 8px;border-radius:7px}
+#legend i{display:inline-block;width:14px;height:0;border-top:4px solid;vertical-align:middle;margin-right:4px;border-radius:2px}
+.tabs{display:flex;border-bottom:1px solid var(--ln)}
+.tab{flex:1;padding:10px 8px;background:none;border:0;border-bottom:3px solid transparent;cursor:pointer;font-weight:700;font-size:13px;color:var(--mu)}
+.tab.on{color:var(--ink);border-bottom-color:var(--ac)}
+#pc{padding:14px}
+.k{font-size:11.5px;color:var(--mu);margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}
+.chip{border:1px solid var(--ln);border-radius:99px;padding:2px 9px;font-size:12px;background:var(--bg)}
+.chip.s{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip.h{background:var(--ok);border-color:var(--ok);color:#fff}
+.opts{display:grid;gap:6px;margin:8px 0 12px;font-size:12.5px}
+.opts label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.opts .hint{color:var(--mu);font-size:11.5px;margin-left:22px;margin-top:-3px}
+.warn{background:var(--wa);border:1px solid var(--c1);border-radius:9px;padding:8px 10px;font-size:12.5px;margin:10px 0}
+.err{border-color:var(--no);color:var(--no);background:transparent}
+.card{border:1px solid var(--ln);border-radius:12px;padding:14px;margin-top:14px}
+.card.good{border-color:var(--ok)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--ok);color:#fff}
+.pill.mid{background:var(--c1)}
+.big{font-size:34px;font-weight:700;line-height:1.1;margin:6px 0 2px}
+.big small{font-size:15px;font-weight:400;color:var(--mu)}
+.route{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:center;margin:10px 0;font-weight:700}
+.route span.n{background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:2px 7px}
+.route span.n.s{background:var(--ac);color:#fff;border-color:var(--ac)}
+.route span.ar{color:var(--mu);font-weight:400}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.st{border:1px solid var(--ln);border-radius:9px;padding:7px 9px}
+.st b{display:block;font-size:17px}
+.st span{font-size:11px;color:var(--mu)}
+.why{font-size:12.5px;color:var(--mu);margin:8px 0}
+details{margin-top:10px;border-top:1px solid var(--ln);padding-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+th,td{border:1px solid var(--ln);padding:4px 6px;text-align:center}
+td.l,th.l{text-align:left}
+th{background:var(--bg)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.prog{font-size:12.5px;color:var(--mu);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>TSP Solver<small>Hungarian dan Branch and Bound</small></h1>
+  <div class="grp" id="gm">
+    <button class="btn" data-m="sel" title="Pilih dan geser vertex (S)">Pilih/Geser</button>
+    <button class="btn" data-m="v" title="Klik kosong untuk menambah vertex (V)">Vertex</button>
+    <button class="btn" data-m="e" title="Klik dua vertex untuk membuat jalan dua arah (E)">Jalan</button>
+    <button class="btn" data-m="a" title="Jalan satu arah, dari vertex pertama ke kedua (A)">Satu arah</button>
+    <button class="btn" data-m="p" title="Klik vertex untuk mengganti peran: perantara, rumah, titik awal (P)">Peran</button>
+    <button class="btn" data-m="d" title="Hapus vertex atau jalan (D)">Hapus</button>
+    <button class="btn" data-m="r" title="Ganti nama vertex (R)">Nama</button>
+  </div>
+  <div class="grp"><span class="lb">Jarak jalan baru</span><input type="number" id="wv" value="10" min="0" step="any"></div>
+  <div class="grp">
+    <button class="btn" id="bu" title="Urungkan (Ctrl+Z)">↶</button>
+    <button class="btn" id="br" title="Ulangi (Ctrl+Y)">↷</button>
+    <button class="btn" id="bk" title="Kosongkan semua">Kosongkan</button>
+  </div>
+  <div class="grp">
+    <button class="btn" id="zo">−</button><input type="range" id="zs" min="30" max="400" value="100"><button class="btn" id="zi">+</button>
+    <span class="lb" id="zl">100%</span><button class="btn" id="af" title="Atur zoom otomatis supaya semua vertex terlihat">Pas</button>
+  </div>
+  <div class="grp"><span class="lb">Contoh</span>
+    <select id="ps" class="btn"><option value="">Pilih…</option><option value="barat">RT 1 Barat (10 titik, laporan)</option><option value="semua">RT 1 Seluruh (26 titik)</option><option value="siklus">Contoh bukan pohon (8 titik)</option></select></div>
+  <div class="grp">
+    <button class="btn" id="sv">Simpan</button><button class="btn" id="op">Buka</button><input type="file" id="fi" accept=".json,application/json" hidden>
+    <button class="btn" id="th" title="Ganti tema">◐</button>
+  </div>
+</header>
+<main>
+  <section id="cvs">
+    <div id="selbar"></div>
+    <svg id="cv" viewBox="0 0 800 520"></svg>
+    <div id="pop" hidden><input type="text" id="pi" style="width:120px"><button class="btn sm" id="pok">OK</button><button class="btn sm" id="pcx">Batal</button></div>
+    <div id="legend" hidden><span><i style="border-color:var(--ok)"></i>dilewati 1×</span><span><i style="border-color:var(--c1)"></i>2×</span><span><i style="border-color:var(--no)"></i>3× atau lebih</span></div>
+    <div id="toast"></div>
+  </section>
+  <section>
+    <div class="tabs"><button class="tab on" data-t="tsp">Penyelesaian TSP</button><button class="tab" data-t="info">Info Graf</button></div>
+    <div id="pc"></div>
+  </section>
+</main>
+<script>
+/* ========================= INTI PENYELESAI TSP =========================
+   Hungarian (masalah penugasan) + Branch and Bound (busur pada sirkuit kecil diganti M).
+   Tidak memakai DOM, jadi bisa diuji sendiri. */
+const BIGM = 1e9, EPS = 1e-9;
+
+/* ---- Metode Hungarian (versi potensial / Kuhn-Munkres) ----
+   cost: array n baris, tiap baris array n angka. Hasil: assign[i] = kolom untuk baris i, total biaya. */
+function hungarian(cost, n) {
+  const INF = 1e18, u = new Float64Array(n + 1), v = new Float64Array(n + 1), p = new Int32Array(n + 1), way = new Int32Array(n + 1);
+  const minv = new Float64Array(n + 1), used = new Uint8Array(n + 1);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i; let j0 = 0; minv.fill(INF); used.fill(0);
+    do {
+      used[j0] = 1; const i0 = p[j0], row = cost[i0 - 1]; let delta = INF, j1 = 0;
+      for (let j = 1; j <= n; j++) if (!used[j]) {
+        const cur = row[j - 1] - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= n; j++) if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const assign = new Int32Array(n); let total = 0;
+  for (let j = 1; j <= n; j++) assign[p[j] - 1] = j - 1;
+  for (let i = 0; i < n; i++) total += cost[i][assign[i]];
+  return { assign, total };
+}
+
+/* sirkuit-sirkuit pada hasil penugasan; tiap sirkuit dimulai dari indeks terkecil */
+function cyclesOf(assign, n) {
+  const seen = new Uint8Array(n), out = [];
+  for (let s = 0; s < n; s++) {
+    if (seen[s]) continue;
+    const c = [s]; seen[s] = 1; let x = assign[s];
+    while (x !== s) { c.push(x); seen[x] = 1; x = assign[x]; }
+    out.push(c);
+  }
+  return out;
+}
+
+/* ---- Jarak terpendek antar semua titik (Floyd-Warshall, mengikuti arah edge) ---- */
+function allPairs(nodes, edges) {
+  const N = nodes.length, ix = new Map(nodes.map((n, i) => [n.id, i]));
+  const D = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => (i === j ? 0 : Infinity)));
+  const nxt = Array.from({ length: N }, () => new Array(N).fill(-1));
+  for (const e of edges) {
+    const a = ix.get(e[0]), b = ix.get(e[1]), w = e[3] == null ? 1 : +e[3];
+    if (a === undefined || b === undefined || a === b) continue;
+    if (w < D[a][b]) { D[a][b] = w; nxt[a][b] = b; }
+    if (!e[2] && w < D[b][a]) { D[b][a] = w; nxt[b][a] = a; }
+  }
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
+    const dik = D[i][k]; if (dik === Infinity) continue;
+    for (let j = 0; j < N; j++) { const t = dik + D[k][j]; if (t < D[i][j] - EPS) { D[i][j] = t; nxt[i][j] = nxt[i][k]; } }
+  }
+  return { D, nxt, ix, ids: nodes.map((n) => n.id) };
+}
+function pathIdx(nxt, i, j) { const p = [i]; let x = i, g = 0; while (x !== j && g++ < 100000) { x = nxt[x][j]; if (x < 0) return null; p.push(x); } return p; }
+
+/* ---- Batas bawah dari bentuk pohon ----
+   Jika bagian graf yang memuat titik awal berupa pohon (edge tak berarah), setiap ruas pada pohon terkecil yang
+   menghubungkan semua titik wajib dilewati minimal 2 kali, jadi panjang sirkuit >= 2 x total ruas tersebut. */
+function treeInfo(nodes, edges, requiredIds, startId) {
+  if (edges.some((e) => e[2] || e[0] === e[1])) return null;
+  const adj = new Map(nodes.map((n) => [n.id, []]));
+  const seenPair = new Set();
+  for (const [a, b, , w] of edges) {
+    const key = a < b ? a + '-' + b : b + '-' + a;
+    if (seenPair.has(key)) return null;                  // edge ganda: bukan pohon
+    seenPair.add(key); adj.get(a).push([b, w == null ? 1 : +w]); adj.get(b).push([a, w == null ? 1 : +w]);
+  }
+  const comp = new Set([startId]), q = [startId];
+  while (q.length) { const u = q.pop(); for (const [v] of adj.get(u)) if (!comp.has(v)) { comp.add(v); q.push(v); } }
+  let m = 0; for (const u of comp) m += adj.get(u).length; m /= 2;
+  if (m !== comp.size - 1) return null;                  // ada siklus
+  const req = new Set(requiredIds), deg = new Map(), alive = new Set(comp);
+  for (const u of comp) deg.set(u, adj.get(u).length);
+  const stack = [...comp].filter((u) => deg.get(u) <= 1 && !req.has(u));
+  while (stack.length) {
+    const u = stack.pop(); if (!alive.has(u)) continue; alive.delete(u);
+    for (const [v] of adj.get(u)) if (alive.has(v)) { deg.set(v, deg.get(v) - 1); if (deg.get(v) <= 1 && !req.has(v)) stack.push(v); }
+  }
+  let W = 0, cnt = 0;
+  for (const u of alive) for (const [v, w] of adj.get(u)) if (alive.has(v) && u < v) { W += w; cnt++; }
+  return { W, lb: 2 * W, edges: cnt, nodes: comp.size };
+}
+
+/* ---- Branch and Bound dengan Hungarian ----
+   C: matriks biaya n x n (diagonal diabaikan). Hasil lewat generator supaya bisa dijalankan bertahap. */
+function* branchAndBound(C, n, opt) {
+  const o = Object.assign({ maxSolves: Infinity, treeLB: null, shouldStop: null, onUb: null }, opt || {});
+  const base = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (_, j) => (i === j || !(C[i][j] < Infinity) ? BIGM : C[i][j])));
+  let solves = 0, best = Infinity, bestAssign = null, first = null, proved = false, limit = false;
+  const evalNode = (forb, parent, arc) => {
+    const M = base.map((r) => Float64Array.from(r));
+    for (const [i, j] of forb) M[i][j] = BIGM;
+    const h = hungarian(M, n); solves++;
+    return { forb, parent, arc, z: h.total, assign: h.assign, cyc: cyclesOf(h.assign, n), depth: parent ? parent.depth + 1 : 0 };
+  };
+  const root = evalNode([], null, null);
+  const rootInfo = { z: root.z, sirkuit: root.cyc.length };
+  if (root.z >= BIGM / 2) return { feasible: false, solves, root: rootInfo };
+  const stack = [root];
+  while (stack.length) {
+    if (solves >= o.maxSolves || (o.shouldStop && (solves & 63) === 0 && o.shouldStop())) { limit = true; break; }
+    const nd = stack.pop();
+    if (nd.z >= best - EPS) continue;
+    if (nd.cyc.length === 1) {
+      best = nd.z; bestAssign = nd.assign;
+      if (!first) { const chain = []; for (let x = nd; x; x = x.parent) chain.unshift({ arc: x.arc, z: x.z, sirkuit: x.cyc.length }); first = { solves, z: nd.z, chain }; }
+      yield { type: 'ub', best, solves };
+      if (o.treeLB != null && best <= o.treeLB + 1e-7) { proved = 'pohon'; break; }
+      if (o.onUb && o.onUb(best, nd.assign)) { proved = 'pohon'; break; }
+      continue;
+    }
+    let cyc = nd.cyc[0]; for (const c of nd.cyc) if (c.length < cyc.length) cyc = c;
+    const kids = [];
+    for (const i of cyc) {
+      const k = evalNode(nd.forb.concat([[i, nd.assign[i]]]), nd, [i, nd.assign[i]]);
+      if (k.z < BIGM / 2 && k.z < best - EPS) kids.push(k);
+      if ((solves & 255) === 0) yield { type: 'progress', solves, best };
+    }
+    kids.sort((a, b) => a.z - b.z);
+    for (let t = kids.length - 1; t >= 0; t--) stack.push(kids[t]);
+  }
+  if (!limit && !proved && bestAssign) proved = 'penuh';
+  return { feasible: bestAssign !== null, best, assign: bestAssign, solves, first, proved, limit, root: rootInfo };
+}
+
+
+/* ---- Perhalusan sirkuit (2-opt dan Or-opt) ----
+   Hanya dipakai bila Branch and Bound belum selesai (waktu habis). Hasilnya tetap sirkuit yang sah. */
+function tourCost(seq, C) { let t = 0; for (let k = 0; k + 1 < seq.length; k++) t += C[seq[k]][seq[k + 1]]; return t; }
+function improveTour(seq, C, shouldStop) {
+  let best = seq.slice(), bc = tourCost(best, C), improved = true, guard = 0;
+  const n = best.length - 1;            // seq[0] = seq[n] = titik awal
+  while (improved && guard++ < 200) {
+    improved = false;
+    if (shouldStop && shouldStop()) break;
+    for (let i = 1; i < n - 1 && !improved; i++) for (let j = i + 1; j < n && !improved; j++) {     // 2-opt
+      const cand = best.slice(0, i).concat(best.slice(i, j + 1).reverse(), best.slice(j + 1));
+      const c = tourCost(cand, C); if (c < bc - EPS) { best = cand; bc = c; improved = true; }
+    }
+    for (let len = 1; len <= 3 && !improved; len++) for (let i = 1; i + len <= n && !improved; i++) {   // Or-opt
+      const seg = best.slice(i, i + len), rest = best.slice(0, i).concat(best.slice(i + len));
+      for (let p = 1; p < rest.length && !improved; p++) for (const sg of [seg, seg.slice().reverse()]) {
+        if (p === i && sg === seg) continue;
+        const cand = rest.slice(0, p).concat(sg, rest.slice(p)); const c = tourCost(cand, C);
+        if (c < bc - EPS) { best = cand; bc = c; improved = true; break; }
+      }
+    }
+  }
+  return { seq: best, cost: bc };
+}
+
+
+/* urutan titik (indeks) dari hasil penugasan, dimulai dan diakhiri di titik awal (indeks 0) */
+function seqFromAssign(assign, n) { const seq = [0]; let x = assign[0], g = 0; while (x !== 0 && g++ < n + 2) { seq.push(x); x = assign[x]; } seq.push(0); return seq; }
+
+/* ---- Penyelesaian lengkap (generator): Hungarian + Branch and Bound, dengan perhalusan bila perlu ----
+   Hasil akhir: { feasible, best, seq, proved ('penuh' | 'pohon' | false), refined, limit, solves, first, root } */
+function* solveAll(P, opt) {
+  const o = Object.assign({ refine: true, shouldStop: null }, opt || {});
+  let refinedSeq = null, refinedCost = Infinity;
+  const tryRefine = (seq, cost, stopper) => {
+    const imp = improveTour(seq, P.C, stopper || null);
+    if (imp.cost < cost - EPS && imp.cost < refinedCost) { refinedCost = imp.cost; refinedSeq = imp.seq; }
+    return imp.cost;
+  };
+  const res = yield* branchAndBound(P.C, P.n, {
+    treeLB: P.treeLB, shouldStop: o.shouldStop,
+    onUb: (best, assign) => {            // sirkuit pertama masih di atas batas bawah pohon: coba perhalus
+      if (!o.refine || P.treeLB == null || best <= P.treeLB + EPS) return false;
+      const c = tryRefine(seqFromAssign(assign, P.n), best, o.shouldStop);
+      return c <= P.treeLB + 1e-7;
+    },
+  });
+  if (!res.feasible) return { feasible: false, solves: res.solves, root: res.root };
+  let seq = seqFromAssign(res.assign, P.n), best = res.best, proved = res.proved, refined = false;
+  if (refinedSeq && refinedCost < best - EPS) { seq = refinedSeq; best = refinedCost; refined = true; if (P.treeLB != null && best <= P.treeLB + 1e-7) proved = 'pohon'; }
+  if (!proved && o.refine) {              // B&B berhenti sebelum selesai: perhalus sirkuit terbaik
+    const c = tryRefine(seq, best);
+    if (refinedSeq && refinedCost < best - EPS) { seq = refinedSeq; best = refinedCost; refined = true; }
+    if (P.treeLB != null && best <= P.treeLB + 1e-7) proved = 'pohon';
+  }
+  return { feasible: true, best, seq, proved, refined, limit: res.limit, solves: res.solves, first: res.first, root: res.root };
+}
+
+/* ---- Menyiapkan masalah dari graf ---- */
+function prepare(S, opt) {
+  const o = Object.assign({ useTree: true }, opt || {});
+  const nodes = S.n, edges = S.e;
+  const start = nodes.find((n) => n.t === 's');
+  const req = nodes.filter((n) => n.t === 's' || n.t === 'h');
+  if (!start) return { error: 'Belum ada titik awal. Pilih satu vertex sebagai titik awal.' };
+  if (req.length < 2) return { error: 'Perlu minimal satu rumah selain titik awal.' };
+  for (const e of edges) { const w = e[3] == null ? 1 : +e[3]; if (!(w >= 0) || !isFinite(w)) return { error: 'Bobot edge harus berupa angka tidak negatif.' }; }
+  const ap = allPairs(nodes, edges);
+  const order = [start, ...req.filter((n) => n.id !== start.id)];       // indeks 0 = titik awal
+  const n = order.length, C = Array.from({ length: n }, () => new Array(n).fill(Infinity));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) C[i][j] = ap.D[ap.ix.get(order[i].id)][ap.ix.get(order[j].id)];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && C[i][j] === Infinity)
+    return { error: `Tidak ada jalan dari ${order[i].l} ke ${order[j].l}. Periksa apakah semua titik wajib saling terhubung.` };
+  const ti = treeInfo(nodes, edges, req.map((x) => x.id), start.id);
+  return { order, n, C, ap, tree: ti, treeLB: o.useTree && ti ? ti.lb : null };
+}
+
+/* susun rute akhir dari hasil penugasan */
+function buildRoute(P, res) {
+  const { order, ap, C } = P, seq = res.seq;
+  const legs = [], used = new Map(); let total = 0;
+  for (let k = 0; k + 1 < seq.length; k++) {
+    const a = seq[k], b = seq[k + 1], pa = pathIdx(ap.nxt, ap.ix.get(order[a].id), ap.ix.get(order[b].id));
+    const ids = pa.map((i) => ap.ids[i]);
+    legs.push({ from: order[a].id, to: order[b].id, d: C[a][b], via: ids });
+    total += C[a][b];
+    for (let t = 0; t + 1 < ids.length; t++) { const key = ids[t] + '>' + ids[t + 1]; used.set(key, (used.get(key) || 0) + 1); }
+  }
+  return { seq, legs, total, used };
+}
+
+if (typeof module !== 'undefined') module.exports = { solveAll, seqFromAssign, improveTour, tourCost, hungarian, cyclesOf, allPairs, treeInfo, branchAndBound, prepare, buildRoute, BIGM };
+
+</script>
+<script>
+const PRESETS = {"all_nodes": [["A", 40, 372, "s"], ["A1", 174, 370, "v"], ["A10", 890, 364, "v"], ["A11", 972, 362, "v"], ["A12", 970, 251, "v"], ["A13", 974, 168, "v"], ["A14", 890, 60, "v"], ["A19", 1079, 358, "v"], ["A2", 340, 370, "v"], ["A20", 1127, 355, "v"], ["A21", 1174, 355, "v"], ["A3", 473, 370, "v"], ["A4", 548, 371, "v"], ["A5", 623, 370, "v"], ["A6", 707, 369, "v"], ["A7", 757, 367, "v"], ["A8", 710, 597, "v"], ["A9", 813, 364, "v"], ["R1", 172, 297, "h"], ["R10", 786, 644, "h"], ["R11", 732, 305, "h"], ["R12", 782, 275, "h"], ["R13", 747, 222, "h"], ["R14", 813, 419, "h"], ["R15", 811, 476, "h"], ["R16", 811, 534, "h"], ["R17", 900, 530, "h"], ["R18", 862, 300, "h"], ["R19", 916, 433, "h"], ["R2", 339, 437, "h"], ["R20", 910, 197, "h"], ["R21", 843, 233, "h"], ["R22", 827, 40, "h"], ["R23", 1081, 421, "h"], ["R24", 1126, 420, "h"], ["R25", 1177, 424, "h"], ["R3", 338, 257, "h"], ["R4", 508, 319, "h"], ["R5", 509, 186, "h"], ["R6", 435, 116, "h"], ["R7", 547, 443, "h"], ["R8", 670, 443, "h"], ["R9", 600, 499, "h"]], "all_edges": [["A", "A1", 13], ["R1", "A1", 6], ["A1", "A2", 28], ["A2", "R3", 14], ["A2", "R2", 6], ["A2", "A3", 34], ["A3", "R4", 7], ["R4", "R5", 34], ["R5", "R6", 15], ["A3", "A4", 20], ["A4", "R7", 7], ["A4", "A5", 13], ["A5", "R8", 18], ["R9", "R8", 17], ["A5", "A6", 20], ["A7", "A6", 10], ["A7", "R11", 10], ["R11", "R12", 10], ["R12", "R13", 20], ["A6", "A8", 95], ["A8", "R10", 15], ["A7", "A9", 20], ["A9", "A10", 18], ["A9", "R14", 7], ["R14", "R15", 7], ["R15", "R16", 10], ["R16", "R17", 7], ["A10", "R19", 15], ["A10", "R18", 10], ["A10", "A11", 20], ["A11", "A12", 34], ["A12", "R20", 13], ["R20", "R21", 10], ["A13", "A12", 22], ["A13", "A14", 50], ["A14", "R22", 15], ["A11", "A19", 28], ["A19", "R23", 13], ["A19", "A20", 16], ["A20", "R24", 10], ["A20", "A21", 11], ["A21", "R25", 16]], "west_nodes": [["A", 45, 250, "s"], ["A1", 160, 248, "v"], ["A2", 303, 248, "v"], ["A3", 417, 248, "v"], ["A4", 482, 249, "v"], ["A5", 546, 248, "v"], ["R1", 159, 188, "h"], ["R2", 302, 303, "h"], ["R3", 301, 156, "h"], ["R4", 447, 206, "h"], ["R5", 448, 97, "h"], ["R6", 385, 40, "h"], ["R7", 481, 308, "h"], ["R8", 587, 308, "h"], ["R9", 527, 354, "h"]], "west_edges": [["A", "A1", 13], ["R1", "A1", 6], ["A1", "A2", 28], ["A2", "R3", 14], ["A2", "R2", 6], ["A2", "A3", 34], ["A3", "R4", 7], ["R4", "R5", 34], ["R5", "R6", 15], ["A3", "A4", 20], ["A4", "R7", 7], ["A4", "A5", 13], ["A5", "R8", 18], ["R9", "R8", 17]]};
+/* =================================================== APLIKASI =================================================== */
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const svg = $('#cv'), NS = 'http://www.w3.org/2000/svg', W = 800, H = 520, KEY = 'tsp-hungarian-bnb-v1';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (x) => (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : String(+x.toFixed(3)));
+const nf = (x) => Number(x).toLocaleString('id-ID');
+
+let S = { n: [], e: [], seq: 1 }, mode = 'sel', sel = null, selE = null, pend = null, tab = 'tsp';
+let hist = [], fut = [], V = { s: 1, cx: W / 2, cy: H / 2, af: true }, frozen = null;
+let T = null, run = null, routeOn = true, opts = { tree: true, refine: true, time: 20, unit: 'meter' };
+let popCb = null;
+
+/* ---------- riwayat (urungkan / ulangi) ---------- */
+const snap = () => JSON.stringify({ n: S.n, e: S.e, seq: S.seq });
+function push() { hist.push(snap()); if (hist.length > 120) hist.shift(); fut = []; updHist(); }
+function setS(js) { const o = JSON.parse(js); S = { n: o.n, e: o.e, seq: o.seq || o.n.length + 1 }; sel = null; selE = null; pend = null; }
+function undo() { if (!hist.length) return; fut.push(snap()); setS(hist.pop()); changed(); }
+function redo() { if (!fut.length) return; hist.push(snap()); setS(fut.pop()); changed(); }
+function updHist() { $('#bu').disabled = !hist.length; $('#br').disabled = !fut.length; }
+function changed() { updHist(); save(); render(); renderPanel(); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ n: S.n, e: S.e, seq: S.seq, unit: opts.unit })); } catch (e) {} }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); }
+
+/* ---------- model graf ---------- */
+const nodeBy = (id) => S.n.find((n) => n.id === id);
+const wt = (e) => (e[3] == null ? 1 : +e[3]);
+function nextLabel(role) {
+  const used = new Set(S.n.map((n) => n.l));
+  if (role === 's' && !used.has('A')) return 'A';
+  const pre = role === 'v' ? 'A' : 'R'; let k = 1; while (used.has(pre + k)) k++; return pre + k;
+}
+function addNode(x, y, role) {
+  const r = role || (S.n.some((n) => n.t === 's') ? 'h' : 's');
+  const n = { id: S.seq++, l: nextLabel(r), x: Math.round(x), y: Math.round(y), t: r }; S.n.push(n); return n;
+}
+function setRole(n, r) { if (r === 's') S.n.forEach((m) => { if (m.t === 's') m.t = 'h'; }); n.t = r; }
+function delNode(id) { S.n = S.n.filter((n) => n.id !== id); S.e = S.e.filter((e) => e[0] !== id && e[1] !== id); }
+function addEdge(a, b, dir) {
+  if (a === b) { toast('Jalan dari vertex ke dirinya sendiri tidak dipakai.'); return; }
+  const w = Math.max(0, +$('#wv').value || 0);
+  const ex = S.e.find((e) => (dir ? e[2] && e[0] === a && e[1] === b : !e[2] && ((e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))));
+  push();
+  if (ex) { ex[3] = w; toast('Jalan sudah ada, jaraknya diperbarui.'); } else S.e.push([a, b, dir ? 1 : 0, w]);
+  changed();
+}
+
+/* ---------- tampilan (zoom dan geser) ---------- */
+function view() {
+  if (frozen) return frozen;
+  let s, cx, cy;
+  if (V.af && S.n.length) {
+    const xs = S.n.map((n) => n.x), ys = S.n.map((n) => n.y), pad = 55;
+    const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+    s = Math.max(.2, Math.min(W / (x1 - x0), H / (y1 - y0), 1.6)); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+  } else { s = V.s; cx = V.cx; cy = V.cy; }
+  return { s, cx, cy, w: W / s, h: H / s, x: cx - W / s / 2, y: cy - H / s / 2 };
+}
+function setZoom(s, ax, ay) {
+  const v = view(); s = Math.max(.3, Math.min(4, s));
+  if (ax == null) { ax = v.cx; ay = v.cy; }
+  V.cx = ax - (ax - v.cx) * (v.s / s); V.cy = ay - (ay - v.cy) * (v.s / s); V.s = s; V.af = false; render();
+}
+function svgPt(ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const m = svg.getScreenCTM(); return m ? p.matrixTransform(m.inverse()) : { x: 0, y: 0 }; }
+
+/* ---------- menggambar ---------- */
+function el(tag, attrs, txt) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+function edgeUse() {            // jumlah pemakaian tiap edge oleh rute (bila hasil masih berlaku)
+  const use = new Map();
+  if (!T || !T.ok || T.sig !== sigNow() || !routeOn) return use;
+  for (const [key, c] of T.used) {
+    const [a, b] = key.split('>').map(Number); let bi = -1, bw = Infinity;
+    S.e.forEach((e, i) => { const okDir = (e[0] === a && e[1] === b) || (!e[2] && e[0] === b && e[1] === a); if (okDir && wt(e) < bw) { bw = wt(e); bi = i; } });
+    if (bi >= 0) use.set(bi, (use.get(bi) || 0) + c);
+  }
+  return use;
+}
+function render() {
+  const v = view(); svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+  $('#zs').value = Math.round(v.s * 100); $('#zl').textContent = Math.round(v.s * 100) + '%'; $('#af').classList.toggle('on', V.af);
+  const g = Math.min(2.2, Math.max(.75, 1 / Math.sqrt(v.s))), R = 16 * g;
+  svg.textContent = '';
+  const valid = T && T.ok && T.sig === sigNow() && routeOn, use = edgeUse();
+  $('#legend').hidden = !(valid && use.size);
+  const grp = new Map();
+  S.e.forEach((e, i) => { const k = Math.min(e[0], e[1]) + '-' + Math.max(e[0], e[1]); if (!grp.has(k)) grp.set(k, []); grp.get(k).push(i); });
+  const eg = el('g', {}), lg = el('g', {}), ng = el('g', {});
+  S.e.forEach((e, i) => {
+    const a = nodeBy(e[0]), b = nodeBy(e[1]); if (!a || !b || a === b) return;
+    const k = Math.min(e[0], e[1]) + '-' + Math.max(e[0], e[1]), list = grp.get(k), idx = list.indexOf(i);
+    const off = (idx - (list.length - 1) / 2) * 30 * g, lo = e[0] < e[1] ? [a, b] : [b, a];
+    let dx = lo[1].x - lo[0].x, dy = lo[1].y - lo[0].y; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const mx = (a.x + b.x) / 2 - dy * off * 2, my = (a.y + b.y) / 2 + dx * off * 2;
+    const u1 = Math.hypot(mx - a.x, my - a.y) || 1, u2 = Math.hypot(mx - b.x, my - b.y) || 1;
+    const sx = a.x + (mx - a.x) / u1 * R, sy = a.y + (my - a.y) / u1 * R, ex = b.x + (mx - b.x) / u2 * R, ey = b.y + (my - b.y) / u2 * R;
+    const d = `M${sx} ${sy} Q${mx} ${my} ${ex} ${ey}`;
+    const c = use.get(i), col = selE === i ? 'var(--c1)' : c ? (c === 1 ? 'var(--ok)' : c === 2 ? 'var(--c1)' : 'var(--no)') : 'var(--ed)';
+    const sw = (c ? 4.2 : selE === i ? 3.6 : 2.2) * g;
+    eg.appendChild(el('path', { d, fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-linecap': 'round' }));
+    const hit = el('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * g, 'data-e': i, style: 'cursor:pointer' }); eg.appendChild(hit);
+    if (e[2]) {           // panah untuk jalan satu arah
+      const tx = ex - mx, ty = ey - my, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl, L = 11 * g, Wd = 5.5 * g;
+      eg.appendChild(el('polygon', { points: `${ex},${ey} ${ex - ux * L - uy * Wd},${ey - uy * L + ux * Wd} ${ex - ux * L + uy * Wd},${ey - uy * L - ux * Wd}`, fill: col }));
+    }
+    const lx = .25 * a.x + .5 * mx + .25 * b.x, ly = .25 * a.y + .5 * my + .25 * b.y, tx = fmt(wt(e)), bw = (tx.length * 6.6 + 9) * g;
+    const gl = el('g', { 'data-e': i, 'data-w': 1, style: 'cursor:pointer' });
+    gl.appendChild(el('rect', { x: lx - bw / 2, y: ly - 8.5 * g, width: bw, height: 17 * g, rx: 5 * g, fill: 'var(--sf)', stroke: selE === i ? 'var(--c1)' : 'var(--ln)' }));
+    gl.appendChild(el('text', { x: lx, y: ly + 4 * g, 'text-anchor': 'middle', 'font-size': 11 * g, fill: 'var(--ink)' }, tx)); lg.appendChild(gl);
+  });
+  const order = valid ? new Map(T.seq.slice(1, -1).map((id, k) => [id, k + 1])) : new Map();
+  for (const n of S.n) {
+    const gN = el('g', { 'data-n': n.id, style: 'cursor:pointer' });
+    if (sel === n.id) gN.appendChild(el('circle', { cx: n.x, cy: n.y, r: R + 5 * g, fill: 'none', stroke: 'var(--c1)', 'stroke-width': 3 * g }));
+    if (pend === n.id) gN.appendChild(el('circle', { cx: n.x, cy: n.y, r: R + 5 * g, fill: 'none', stroke: 'var(--ac)', 'stroke-width': 2.5 * g, 'stroke-dasharray': `${4 * g} ${3 * g}` }));
+    if (n.t === 's') gN.appendChild(el('circle', { cx: n.x, cy: n.y, r: R + 3.2 * g, fill: 'none', stroke: 'var(--ac)', 'stroke-width': 1.8 * g }));
+    const fill = n.t === 's' ? 'var(--ac)' : n.t === 'h' ? 'var(--ok)' : 'var(--sf)', tc = n.t === 'v' ? 'var(--ink)' : '#fff';
+    gN.appendChild(el('circle', { cx: n.x, cy: n.y, r: R, fill, stroke: n.t === 'v' ? 'var(--ink)' : 'rgba(0,0,0,.35)', 'stroke-width': 2 * g }));
+    const L = String(n.l), fs = 12.5 * g * (L.length > 3 ? .72 : L.length > 2 ? .85 : 1);
+    gN.appendChild(el('text', { x: n.x, y: n.y + fs * .36, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': 700, fill: tc }, L));
+    if (order.has(n.id)) {
+      gN.appendChild(el('circle', { cx: n.x + R * .85, cy: n.y - R * .85, r: 8.5 * g, fill: 'var(--ink)', stroke: 'var(--sf)', 'stroke-width': 1.4 * g }));
+      gN.appendChild(el('text', { x: n.x + R * .85, y: n.y - R * .85 + 3.6 * g, 'text-anchor': 'middle', 'font-size': 10 * g, 'font-weight': 700, fill: 'var(--sf)' }, order.get(n.id)));
+    }
+    ng.appendChild(gN);
+  }
+  svg.append(eg, lg, ng);
+  renderSel();
+}
+
+/* ---------- baris pilihan di atas peta ---------- */
+const HINT = { sel: 'Klik vertex atau jalan untuk memilih. Geser vertex untuk memindahkan, geser area kosong untuk menggeser peta.', v: 'Klik area kosong untuk menambah vertex baru.', e: 'Klik vertex pertama, lalu vertex kedua, untuk membuat jalan dua arah. Jaraknya diambil dari kotak “Jarak jalan baru”.', a: 'Klik vertex asal, lalu vertex tujuan, untuk membuat jalan satu arah.', p: 'Klik vertex untuk mengganti peran: perantara → rumah → titik awal.', d: 'Klik vertex atau jalan yang ingin dihapus.', r: 'Klik vertex untuk mengganti namanya.' };
+function renderSel() {
+  const bar = $('#selbar'); const n = sel != null ? nodeBy(sel) : null, e = selE != null ? S.e[selE] : null;
+  if (n) {
+    bar.innerHTML = `<b>Vertex ${esc(n.l)}</b><span class="mu">peran:</span>
+      <button class="btn sm ${n.t === 's' ? 'on' : ''}" data-role="s">Titik awal</button><button class="btn sm ${n.t === 'h' ? 'on' : ''}" data-role="h">Rumah</button><button class="btn sm ${n.t === 'v' ? 'on' : ''}" data-role="v">Perantara</button>
+      <button class="btn sm" data-act="rename">Ganti nama</button><button class="btn sm" data-act="delsel">Hapus</button>`;
+  } else if (e) {
+    const a = nodeBy(e[0]), b = nodeBy(e[1]);
+    bar.innerHTML = `<b>Jalan ${esc(a.l)} ${e[2] ? '→' : '—'} ${esc(b.l)}</b><span class="mu">jarak</span><input type="number" id="ew" min="0" step="any" value="${fmt(wt(e))}"><button class="btn sm" data-act="setw">Simpan</button><button class="btn sm" data-act="delsel">Hapus</button>`;
+  } else bar.innerHTML = `<span class="mu">${HINT[mode]}</span>`;
+}
+
+/* ---------- panel kanan ---------- */
+const sigNow = () => JSON.stringify([S.n.map((n) => [n.id, n.l, n.t]), S.e]);
+function roleCounts() { return { s: S.n.filter((n) => n.t === 's'), h: S.n.filter((n) => n.t === 'h'), v: S.n.filter((n) => n.t === 'v') }; }
+function renderPanel() { $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('#pc').innerHTML = tab === 'tsp' ? panelTsp() : panelInfo(); }
+function panelTsp() {
+  const rc = roleCounts(), chips = (arr, c) => arr.map((n) => `<span class="chip ${c}">${esc(n.l)}</span>`).join('');
+  let h = `<p class="k">Titik awal</p><div class="chips">${rc.s.length ? chips(rc.s, 's') : '<span class="chip">belum ada</span>'}</div>
+    <p class="k">Rumah yang dikunjungi (${rc.h.length})</p><div class="chips">${rc.h.length ? chips(rc.h, 'h') : '<span class="chip">belum ada</span>'}</div>`;
+  h += `<div class="opts">
+    <label><input type="checkbox" id="otree" ${opts.tree ? 'checked' : ''}> Pakai bukti pohon (lebih cepat)</label>
+    <div class="hint">Kalau jalannya berbentuk pohon, panjang rute pasti minimal 2 × total ruas. Bila rute yang ditemukan sama dengan angka ini, perhitungan boleh berhenti.</div>
+    <label><input type="checkbox" id="oref" ${opts.refine ? 'checked' : ''}> Perhalus rute bila belum terbukti optimal</label>
+    <label>Batas waktu <input type="number" id="otime" min="1" max="600" value="${opts.time}" style="width:62px"> detik &nbsp; Satuan <input type="text" id="ounit" value="${esc(opts.unit)}" style="width:80px"></label></div>`;
+  if (run) h += `<button class="btn pri stop" data-act="stop">Hentikan</button><div class="prog" id="prog">Menghitung…</div>`;
+  else h += `<button class="btn pri" data-act="solve">Selesaikan TSP</button>`;
+  if (T && T.err) h += `<div class="warn err">${esc(T.err)}</div>`;
+  if (T && T.ok) h += resultCard();
+  h += `<details><summary>Cara kerja singkat</summary><div class="why">1) Jarak terpendek antar titik yang wajib dikunjungi dihitung dari graf jalan.<br>2) Metode Hungarian memilih satu tujuan untuk tiap titik dengan total jarak sekecil mungkin. Hasil ini adalah batas bawah.<br>3) Kalau hasilnya berupa beberapa sirkuit kecil, satu busur pada sirkuit terkecil diganti bilangan besar (M) lalu dihitung ulang dengan Hungarian (Branch and Bound).<br>4) Cabang yang tidak mungkin lebih pendek dibuang. Proses berhenti saat sudah satu sirkuit dan terbukti paling pendek.</div></details>`;
+  return h;
+}
+function resultCard() {
+  const r = T, stale = r.sig !== sigNow();
+  const proofTxt = r.proved === 'pohon' ? `Terbukti paling pendek: jalan berbentuk pohon, total ruas yang harus dilewati ${fmt(r.treeW)} ${esc(r.unit)}, sehingga rute minimal 2 × ${fmt(r.treeW)} = ${fmt(r.treeLB)} ${esc(r.unit)}. Rute di atas sama dengan angka itu.`
+    : r.proved === 'penuh' ? 'Terbukti paling pendek: semua cabang Branch and Bound sudah diperiksa atau dibuang.'
+    : `Belum terbukti paling pendek karena batas waktu habis${r.refined ? ' (rute sudah diperhalus)' : ''}. Ini rute terbaik yang ditemukan sejauh ini.`;
+  const route = r.seq.map((id, k) => `<span class="n ${k === 0 || k === r.seq.length - 1 ? 's' : ''}">${esc(r.lab[id])}</span>`).join('<span class="ar">→</span>');
+  let h = `<div class="card ${r.proved ? 'good' : ''}">${stale ? '<div class="warn">Graf sudah berubah sejak perhitungan ini. Tekan “Selesaikan TSP” lagi.</div>' : ''}
+    <span class="pill ${r.proved ? '' : 'mid'}">${r.proved ? 'OPTIMAL' : 'TERBAIK SEMENTARA'}</span>
+    <div class="big">${fmt(r.best)} <small>${esc(r.unit)}</small></div><div class="k">Panjang rute terpendek (pergi-pulang)</div>
+    <div class="route">${route}</div>
+    <div class="why">${proofTxt}</div>
+    <div class="grid2">
+      <div class="st"><b>${r.n}</b><span>titik wajib dikunjungi</span></div>
+      <div class="st"><b>${fmt(r.root.z)} <span style="font-size:11px">(${r.root.sirkuit} sirkuit)</span></b><span>hasil awal Hungarian</span></div>
+      <div class="st"><b>${nf(r.solves)}</b><span>perhitungan Hungarian</span></div>
+      <div class="st"><b>${r.first ? 'ke-' + r.first.chain.length : '-'}</b><span>sirkuit pertama muncul pada perhitungan</span></div>
+    </div>
+    <div class="acts"><label class="lb" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="oroute" ${routeOn ? 'checked' : ''}> tampilkan rute di peta</label><button class="btn sm" data-act="copy">Salin hasil</button></div>
+    <details><summary>Jarak tiap langkah</summary><table><tr><th>No</th><th class="l">Dari → Ke</th><th>Jarak</th><th class="l">Jalan yang dilewati</th></tr>
+      ${r.legs.map((l, k) => `<tr><td>${k + 1}</td><td class="l">${esc(r.lab[l.from])} → ${esc(r.lab[l.to])}</td><td>${fmt(l.d)}</td><td class="l">${l.via.map((id) => esc(r.lab[id])).join(' – ')}</td></tr>`).join('')}
+      <tr><th colspan="2" class="l">Total</th><th>${fmt(r.best)}</th><th></th></tr></table></details>`;
+  if (r.first) h += `<details><summary>Percabangan sampai sirkuit pertama</summary><table><tr><th>Perhitungan</th><th class="l">Busur diganti M</th><th>f<sub>min</sub></th><th>Sirkuit</th></tr>
+      ${r.first.chain.map((c, k) => `<tr><td>${k + 1}</td><td class="l">${c.arc ? esc(r.ord[c.arc[0]]) + ' → ' + esc(r.ord[c.arc[1]]) : '–'}</td><td>${fmt(c.z)}</td><td>${c.sirkuit}</td></tr>`).join('')}</table>
+      <div class="why">Tabel ini sama bentuknya dengan hasil perhitungan manual. Matriks tidak ditampilkan karena dihitung di dalam program.</div></details>`;
+  return h + '</div>';
+}
+function panelInfo() {
+  const rc = roleCounts(), N = S.n.length, M = S.e.length;
+  const par = new Map(S.n.map((n) => [n.id, n.id])), f = (x) => (par.get(x) === x ? x : (par.set(x, f(par.get(x))), par.get(x)));
+  S.e.forEach((e) => { if (par.has(e[0]) && par.has(e[1])) par.set(f(e[0]), f(e[1])); });
+  const comps = new Set(S.n.map((n) => f(n.id))).size, total = S.e.reduce((s, e) => s + wt(e), 0);
+  const dirs = S.e.filter((e) => e[2]).length;
+  let h = `<table><tr><th class="l">Vertex</th><td>${N}</td></tr><tr><th class="l">Jalan (edge)</th><td>${M}${dirs ? ` (${dirs} satu arah)` : ''}</td></tr>
+    <tr><th class="l">Titik awal / rumah / perantara</th><td>${rc.s.length} / ${rc.h.length} / ${rc.v.length}</td></tr>
+    <tr><th class="l">Komponen terhubung</th><td>${comps}</td></tr><tr><th class="l">Total panjang semua jalan</th><td>${fmt(total)} ${esc(opts.unit)}</td></tr></table>`;
+  const start = rc.s[0];
+  let ti = null; if (start) ti = treeInfo(S.n, S.e, [...rc.s, ...rc.h].map((n) => n.id), start.id);
+  if (!N) h += '<p class="why">Belum ada graf. Pilih contoh di bagian atas atau mulai menambah vertex.</p>';
+  else if (ti) h += `<div class="card good"><span class="pill">Berbentuk pohon</span><p class="why">Bagian graf yang memuat titik awal terhubung dan tidak punya siklus. Ruas yang diperlukan untuk menghubungkan semua titik wajib berjumlah ${ti.edges} dengan total ${fmt(ti.W)} ${esc(opts.unit)}. Karena setiap ruas harus dilewati pergi dan pulang, rute minimal ${fmt(ti.lb)} ${esc(opts.unit)} (2 × ${fmt(ti.W)}).</p></div>`;
+  else h += `<div class="card"><span class="pill mid">Bukan pohon</span><p class="why">Graf punya siklus, jalan satu arah, atau jalan ganda, sehingga batas bawah dari pohon tidak dipakai. Penyelesaian memakai Hungarian dan Branch and Bound sampai semua cabang diperiksa.</p></div>`;
+  return h;
+}
+
+/* ---------- menjalankan penyelesaian ---------- */
+function startSolve() {
+  readOpts();
+  const P = prepare(S, { useTree: opts.tree });
+  if (P.error) { T = { err: P.error }; renderPanel(); render(); return; }
+  const t0 = performance.now(), limitMs = Math.max(1, opts.time) * 1000;
+  run = { P, t0, sig: sigNow(), stopFlag: false, last: null };
+  run.gen = solveAll(P, { refine: opts.refine, shouldStop: () => run.stopFlag || performance.now() - t0 > limitMs });
+  T = null; renderPanel(); render(); pump();
+}
+function pump() {
+  if (!run) return;
+  const t = performance.now(); let r = { done: false };
+  try { while (performance.now() - t < 14) { r = run.gen.next(); if (r.done) break; run.last = r.value; } }
+  catch (e) { T = { err: 'Terjadi kesalahan: ' + e.message }; run = null; renderPanel(); return; }
+  if (r.done) return finish(r.value);
+  const pr = $('#prog'); if (pr && run.last) pr.textContent = `Menghitung… ${nf(run.last.solves)} perhitungan Hungarian, rute terbaik sementara ${run.last.best < Infinity ? fmt(run.last.best) : '-'}`;
+  setTimeout(pump, 0);
+}
+function finish(res) {
+  const P = run.P, ms = performance.now() - run.t0, sig = run.sig, stopped = run.stopFlag; run = null;
+  if (!res.feasible) { T = { err: stopped ? 'Dihentikan sebelum ada rute yang ditemukan.' : 'Tidak ditemukan rute yang melewati semua titik wajib.' }; renderPanel(); render(); return; }
+  const R = buildRoute(P, res), lab = {}; S.n.forEach((n) => { lab[n.id] = n.l; });
+  T = { ok: true, sig, best: res.best, seq: res.seq.map((i) => P.order[i].id), legs: R.legs, used: R.used, lab, ord: P.order.map((n) => n.l),
+    proved: res.proved, refined: res.refined, limit: res.limit, solves: res.solves, first: res.first, root: res.root, n: P.n, ms,
+    treeLB: P.tree ? P.tree.lb : null, treeW: P.tree ? P.tree.W : null, unit: opts.unit };
+  renderPanel(); render();
+}
+function stopSolve() { if (run) run.stopFlag = true; }
+function readOpts() {
+  const a = $('#otree'), b = $('#oref'), c = $('#otime'), d = $('#ounit');
+  if (a) opts.tree = a.checked; if (b) opts.refine = b.checked; if (c) opts.time = Math.min(600, Math.max(1, +c.value || 20)); if (d) opts.unit = d.value.trim() || 'meter';
+}
+function resultText() {
+  const r = T; if (!r || !r.ok) return '';
+  return `Rute terpendek: ${r.seq.map((id) => r.lab[id]).join(' → ')}\nTotal jarak: ${fmt(r.best)} ${r.unit}\nStatus: ${r.proved ? 'optimal (terbukti)' : 'terbaik sementara'}\nHasil awal Hungarian: ${fmt(r.root.z)} (${r.root.sirkuit} sirkuit)\nPerhitungan Hungarian: ${r.solves}`;
+}
+
+/* ---------- popup kecil (jarak dan nama) ---------- */
+function popup(x, y, val, type, cb) {
+  const p = $('#pop'), i = $('#pi'), box = $('#cvs').getBoundingClientRect(), m = svg.getScreenCTM();
+  const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; const sp = m ? pt.matrixTransform(m) : { x: box.left + 100, y: box.top + 100 };
+  p.hidden = false; p.style.left = Math.max(6, Math.min(box.width - 230, sp.x - box.left - 40)) + 'px'; p.style.top = Math.max(46, sp.y - box.top + 18) + 'px';
+  i.type = type; i.value = val; i.style.width = type === 'number' ? '80px' : '130px'; popCb = cb; setTimeout(() => { i.focus(); i.select(); }, 0);
+}
+function popClose(ok) { const p = $('#pop'); if (p.hidden) return; p.hidden = true; const cb = popCb; popCb = null; if (ok && cb) cb($('#pi').value); }
+$('#pok').onclick = () => popClose(true); $('#pcx').onclick = () => popClose(false);
+$('#pi').addEventListener('keydown', (e) => { if (e.key === 'Enter') popClose(true); if (e.key === 'Escape') popClose(false); });
+function editWeight(i, x, y) { popup(x, y, fmt(wt(S.e[i])), 'number', (v) => { const w = +v; if (!(w >= 0)) return toast('Jarak harus angka 0 atau lebih.'); push(); S.e[i][3] = w; changed(); }); }
+function rename(n) { popup(n.x, n.y, n.l, 'text', (v) => { v = v.trim(); if (!v) return; push(); n.l = v.slice(0, 8); changed(); }); }
+
+/* ---------- interaksi peta ---------- */
+function setMode(m) { mode = m; pend = null; $$('#gm .btn').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); svg.style.cursor = m === 'v' ? 'crosshair' : 'default'; render(); }
+let drag = null;
+svg.addEventListener('pointerdown', (ev) => {
+  if (ev.button === 2) return; popClose(false);
+  const tgt = ev.target.closest('[data-n],[data-e]'), p = svgPt(ev);
+  if (tgt && tgt.dataset.n) {
+    const n = nodeBy(+tgt.dataset.n); if (!n) return;
+    if (mode === 'e' || mode === 'a') {
+      if (pend == null) { pend = n.id; sel = null; selE = null; render(); } else if (pend !== n.id) { const a = pend; pend = null; addEdge(a, n.id, mode === 'a'); } else { pend = null; render(); }
+      return;
+    }
+    if (mode === 'd') { push(); delNode(n.id); sel = null; changed(); return; }
+    if (mode === 'p') { push(); setRole(n, n.t === 'v' ? 'h' : n.t === 'h' ? 's' : 'v'); changed(); return; }
+    if (mode === 'r') { rename(n); return; }
+    sel = n.id; selE = null; drag = { id: n.id, dx: n.x - p.x, dy: n.y - p.y, moved: false, sx: ev.clientX, sy: ev.clientY }; svg.setPointerCapture(ev.pointerId); render(); return;
+  }
+  if (tgt && tgt.dataset.e != null) {
+    const i = +tgt.dataset.e;
+    if (mode === 'd') { push(); S.e.splice(i, 1); selE = null; changed(); return; }
+    sel = null; selE = i; render(); if (tgt.dataset.w) { const e = S.e[i], a = nodeBy(e[0]), b = nodeBy(e[1]); editWeight(i, (a.x + b.x) / 2, (a.y + b.y) / 2); } return;
+  }
+  if (mode === 'v') { push(); const n = addNode(p.x, p.y); sel = n.id; changed(); return; }
+  sel = null; selE = null; pend = null; render();
+  if (!V.af) { const v = view(); drag = { pan: true, cx: v.cx, cy: v.cy, sx: ev.clientX, sy: ev.clientY, wpp: v.w / svg.getBoundingClientRect().width }; svg.setPointerCapture(ev.pointerId); }
+});
+svg.addEventListener('pointermove', (ev) => {
+  if (!drag) return;
+  if (drag.pan) { V.cx = drag.cx - (ev.clientX - drag.sx) * drag.wpp; V.cy = drag.cy - (ev.clientY - drag.sy) * drag.wpp; render(); return; }
+  if (!drag.moved) { if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return; drag.moved = true; push(); frozen = view(); }
+  const p = svgPt(ev), n = nodeBy(drag.id); n.x = Math.round(p.x + drag.dx); n.y = Math.round(p.y + drag.dy); render();
+});
+const endDrag = () => { if (drag && drag.moved) { frozen = null; save(); render(); } frozen = null; drag = null; };
+svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+svg.addEventListener('wheel', (ev) => { ev.preventDefault(); const p = svgPt(ev), v = view(); V.cx = v.cx; V.cy = v.cy; setZoom(v.s * (ev.deltaY < 0 ? 1.12 : 1 / 1.12), p.x, p.y); }, { passive: false });
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* ---------- tombol dan masukan ---------- */
+$$('#gm .btn').forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+$('#bu').onclick = undo; $('#br').onclick = redo;
+$('#bk').onclick = () => { if (!S.n.length) return; if (!confirm('Kosongkan semua vertex dan jalan?')) return; push(); S = { n: [], e: [], seq: 1 }; sel = selE = pend = null; T = null; changed(); };
+$('#zi').onclick = () => { const v = view(); V.cx = v.cx; V.cy = v.cy; setZoom(v.s * 1.2); }; $('#zo').onclick = () => { const v = view(); V.cx = v.cx; V.cy = v.cy; setZoom(v.s / 1.2); };
+$('#zs').oninput = (e) => { const v = view(); V.cx = v.cx; V.cy = v.cy; setZoom(+e.target.value / 100); };
+$('#af').onclick = () => { V.af = !V.af; if (!V.af) { const v = view(); V.s = v.s; V.cx = v.cx; V.cy = v.cy; } render(); };
+$('#th').onclick = () => { const d = document.documentElement; d.dataset.th = d.dataset.th === 'dark' ? '' : 'dark'; try { localStorage.setItem(KEY + '-th', d.dataset.th); } catch (e) {} };
+$$('.tab').forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderPanel(); }));
+$('#ps').onchange = (e) => { if (e.target.value) { if (S.n.length && !confirm('Ganti graf dengan contoh ini?')) { e.target.value = ''; return; } loadPreset(e.target.value); e.target.value = ''; } };
+$('#sv').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'tsp-hungarian-bnb', ver: 1, n: S.n, e: S.e, seq: S.seq, unit: opts.unit }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'graf-tsp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 500); toast('Graf disimpan.');
+};
+$('#op').onclick = () => $('#fi').click();
+$('#fi').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+  rd.onload = () => { try { importGraph(JSON.parse(rd.result)); toast('Graf dibuka.'); } catch (err) { toast('File tidak bisa dibaca.'); } e.target.value = ''; }; rd.readAsText(f);
+};
+function importGraph(o) {
+  if (!o || !Array.isArray(o.n) || !Array.isArray(o.e)) throw new Error('format');
+  push();
+  const ids = new Set(); const n = o.n.filter((x) => x && typeof x.id === 'number' && !ids.has(x.id) && ids.add(x.id)).map((x, i) => ({ id: x.id, l: String(x.l == null ? x.id : x.l).slice(0, 8), x: +x.x || 60 + i * 20, y: +x.y || 60 + i * 20, t: x.t }));
+  const hasRole = n.some((x) => x.t === 's' || x.t === 'h' || x.t === 'v');
+  if (!hasRole) n.forEach((x) => { x.t = x.l === 'A' ? 's' : /^R\d+$/i.test(x.l) ? 'h' : 'v'; }); else n.forEach((x) => { if (x.t !== 's' && x.t !== 'h') x.t = 'v'; });
+  if (!n.some((x) => x.t === 's') && n.length) n[0].t = 's';
+  let seenS = false; n.forEach((x) => { if (x.t === 's') { if (seenS) x.t = 'h'; seenS = true; } });
+  const e = o.e.filter((x) => Array.isArray(x) && ids.has(x[0]) && ids.has(x[1]) && x[0] !== x[1]).map((x) => [x[0], x[1], x[2] ? 1 : 0, x[3] == null ? 1 : Math.max(0, +x[3] || 0)]);
+  S = { n, e, seq: Math.max(o.seq || 0, ...n.map((x) => x.id + 1), 1) }; if (o.unit) opts.unit = String(o.unit); sel = selE = pend = null; T = null; V.af = true; changed();
+}
+function loadPreset(k) {
+  push(); T = null; sel = selE = pend = null; let nodes, edges;
+  if (k === 'barat') { nodes = PRESETS.west_nodes; edges = PRESETS.west_edges; opts.unit = 'meter'; }
+  else if (k === 'semua') { nodes = PRESETS.all_nodes; edges = PRESETS.all_edges; opts.unit = 'meter'; }
+  else { nodes = PRESETS.cycle_nodes; edges = PRESETS.cycle_edges; opts.unit = 'km'; }
+  const ix = new Map(); S = { n: [], e: [], seq: 1 };
+  nodes.forEach((n) => { const id = S.seq++; ix.set(n[0], id); S.n.push({ id, l: n[0], x: n[1], y: n[2], t: n[3] }); });
+  edges.forEach((e) => S.e.push([ix.get(e[0]), ix.get(e[1]), 0, e[2]])); V.af = true; changed();
+}
+/* kejadian dari panel (delegasi) */
+$('#pc').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'solve') startSolve(); else if (a === 'stop') stopSolve();
+  else if (a === 'copy') { const t = resultText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Hasil disalin.'), () => { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); try { document.execCommand('copy'); toast('Hasil disalin.'); } catch (e) { toast('Tidak bisa menyalin.'); } x.remove(); }); }
+});
+$('#pc').addEventListener('change', (ev) => {
+  if (ev.target.id === 'oroute') { routeOn = ev.target.checked; render(); } else if (['otree', 'oref', 'otime', 'ounit'].includes(ev.target.id)) { readOpts(); if (ev.target.id === 'ounit') save(); }
+});
+$('#selbar').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; const n = sel != null ? nodeBy(sel) : null;
+  if (b.dataset.role && n) { push(); setRole(n, b.dataset.role); changed(); }
+  else if (b.dataset.act === 'rename' && n) rename(n);
+  else if (b.dataset.act === 'delsel') { push(); if (n) { delNode(n.id); sel = null; } else if (selE != null) { S.e.splice(selE, 1); selE = null; } changed(); }
+  else if (b.dataset.act === 'setw' && selE != null) { const w = +$('#ew').value; if (!(w >= 0)) return toast('Jarak harus angka 0 atau lebih.'); push(); S.e[selE][3] = w; changed(); }
+});
+document.addEventListener('keydown', (ev) => {
+  const tg = ev.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === 'z') { ev.preventDefault(); undo(); } else if ((ev.ctrlKey || ev.metaKey) && (k === 'y')) { ev.preventDefault(); redo(); }
+  else if (k === 'escape') { pend = null; sel = null; selE = null; popClose(false); render(); }
+  else if ((k === 'delete' || k === 'backspace') && (sel != null || selE != null)) { push(); if (sel != null) { delNode(sel); sel = null; } else { S.e.splice(selE, 1); selE = null; } changed(); }
+  else if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) { const m = { s: 'sel', v: 'v', e: 'e', a: 'a', p: 'p', d: 'd', r: 'r' }[k]; if (m) setMode(m); }
+});
+
+/* ---------- mulai ---------- */
+PRESETS.cycle_nodes = [["A", 150, 260, "s"], ["B", 223, 129, "h"], ["C", 400, 75, "h"], ["D", 577, 129, "h"], ["E", 650, 260, "h"], ["F", 577, 391, "h"], ["G", 400, 445, "h"], ["V", 223, 391, "v"]];
+PRESETS.cycle_edges = [["A", "B", 6], ["B", "C", 9], ["C", "D", 6], ["D", "E", 5], ["E", "F", 5], ["F", "G", 7], ["G", "V", 4], ["V", "A", 9], ["C", "G", 2], ["E", "G", 6], ["F", "D", 3], ["G", "B", 7]];
+(function init() {
+  try { const th = localStorage.getItem(KEY + '-th'); if (th) document.documentElement.dataset.th = th; } catch (e) {}
+  let ok = false;
+  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o.n && o.n.length) { S = { n: o.n, e: o.e, seq: o.seq || o.n.length + 1 }; if (o.unit) opts.unit = o.unit; ok = true; } } } catch (e) {}
+  if (!ok) loadPreset('barat'); hist = []; fut = [];
+  setMode('sel'); updHist(); render(); renderPanel();
+})();
+window.__app = { get S() { return S; }, get T() { return T; }, startSolve, loadPreset, get run() { return run; } };
+</script>
+</body>
+</html>
